@@ -112,6 +112,11 @@ extern "C" {
 }
 
 pub fn log(level: c_int, tag: &str, msg: &str) {
+    // INFO and below are verbose: gated by the central Rianixia debug prop.
+    // ERROR is never gated.
+    if level <= LOG_LEVEL_INFO && !oplus_project_service::io_shim::debug_enabled() {
+        return;
+    }
     let tag = match CString::new(tag) {
         Ok(t) => t,
         Err(_) => return,

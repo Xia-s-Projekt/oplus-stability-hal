@@ -87,6 +87,40 @@ pub fn property_get(key: &str) -> Option<String> {
     with_props(|p| p.get(key).cloned())
 }
 
+/// The one central debug property shared by all Rianixia HALs. The vendor
+/// alias takes precedence when set; the canonical property is the fallback.
+/// "1" / "true" enable, everything else disables.
+pub const DEBUG_PROP_VENDOR: &str = "persist.vendor.rianixia.debug";
+pub const DEBUG_PROP_SYSTEM: &str = "persist.sys.rianixia.debug";
+
+pub fn debug_enabled() -> bool {
+    for key in [DEBUG_PROP_VENDOR, DEBUG_PROP_SYSTEM] {
+        if let Some(value) = property_get(key) {
+            return value == "1" || value.eq_ignore_ascii_case("true");
+        }
+    }
+    false
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod debug_gate_tests {
+    use super::*;
+
+    #[test]
+    fn central_debug_prop_semantics() {
+        let _g = test_lock();
+        with_props(|p| p.clear());
+        assert!(!debug_enabled());
+        property_set(DEBUG_PROP_SYSTEM, "1");
+        assert!(debug_enabled());
+        property_set(DEBUG_PROP_VENDOR, "false");
+        assert!(!debug_enabled(), "vendor alias must win over the system prop");
+        property_set(DEBUG_PROP_VENDOR, "TRUE");
+        assert!(debug_enabled());
+        with_props(|p| p.clear());
+    }
+}
+
 #[cfg(not(target_os = "android"))]
 fn with_props<R>(f: impl FnOnce(&mut std::collections::HashMap<String, String>) -> R) -> R {
     use std::sync::Mutex;

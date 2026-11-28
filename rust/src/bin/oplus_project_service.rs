@@ -51,7 +51,13 @@ fn main() {
         std::process::exit(1);
     }
 
-    let suffix = std::env::var("OPLUS_PROJECT_INSTANCE").unwrap_or_default();
+    // Diagnostic-only instance override; production always uses "/default"
+    // unless the central Rianixia debug prop is enabled.
+    let suffix = if oplus_project_service::io_shim::debug_enabled() {
+        std::env::var("OPLUS_PROJECT_INSTANCE").unwrap_or_default()
+    } else {
+        String::new()
+    };
     let name = format!("{}/{}", DESCRIPTOR, if suffix.is_empty() { "default" } else { &suffix });
     let instance = CString::new(name.clone()).unwrap();
     // SAFETY: binder is a live AIBinder we own; instance is NUL-terminated.
